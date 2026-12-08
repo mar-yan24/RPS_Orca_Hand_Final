@@ -1,4 +1,4 @@
-"""Check RealSense capture: list devices, measure frame rate, and save preview images."""
+"""Check RealSense capture: find the camera, measure frame rate, and save preview images."""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ import numpy as np
 from rps_vision.camera.base import CameraError, FrameSource
 from rps_vision.camera.depth import DepthRange, depth_mask
 from rps_vision.camera.preview import save_previews
-from rps_vision.camera.realsense import RealSenseConfig, RealSenseSource, list_devices
+from rps_vision.camera.realsense import DeviceInfo, RealSenseConfig, RealSenseSource, device_count
 from rps_vision.types import Frame
 
 logger = logging.getLogger("check_camera")
@@ -149,31 +149,43 @@ def report(stats: CaptureStats, frames: int, depth_range: DepthRange | None) -> 
         )
 
 
+def missing_root_on_macos() -> bool:
+    """Whether the script is running on macOS without root."""
+    return sys.platform == "darwin" and os.geteuid() != 0
+
+
+def log_device(info: DeviceInfo | None) -> None:
+    """Log the streaming device and warn when it is not on USB 3."""
+    if info is None:
+        return
+    logger.info(
+        "Found %s serial=%s firmware=%s usb=%s",
+        info.name,
+        info.serial,
+        info.firmware,
+        info.usb_type,
+    )
+    if info.usb_type and not info.usb_type.startswith("3"):
+        logger.warning("Device is on USB %s. Depth at 30 fps needs USB 3.", info.usb_type)
+
+
 def main() -> int:
     """Run the camera check and return a process exit code."""
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
     args = parse_args()
 
-    devices = list_devices()
-    if not devices:
-        logger.error(
-            "No RealSense device visible (euid=%d). On macOS rerun with sudo.", os.geteuid()
-        )
+    if missing_root_on_macos():
+        logger.error("On macOS the camera can only be opened as root. Rerun with sudo.")
         return 2
-    for device in devices:
-        logger.info(
-            "Found %s serial=%s firmware=%s usb=%s",
-            device.name,
-            device.serial,
-            device.firmware,
-            device.usb_type,
-        )
-        if device.usb_type and not device.usb_type.startswith("3"):
-            logger.warning("Device is on USB %s. Depth at 30 fps needs USB 3.", device.usb_type)
-
     config = RealSenseConfig(width=args.width, height=args.height, fps=args.fps)
     try:
+        if device_count() == 0:
+            logger.error(
+                "No RealSense device visible (euid=%d). On macOS rerun with sudo.", os.geteuid()
+            )
+            return 2
         with RealSenseSource(config) as source:
+            log_device(source.device_info)
             stats = measure(source, args.frames, args.warmup)
     except CameraError as exc:
         logger.error("%s", exc)

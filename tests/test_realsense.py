@@ -1,4 +1,5 @@
 import time
+from collections.abc import Iterator
 from types import SimpleNamespace
 
 import numpy as np
@@ -8,10 +9,16 @@ rs = pytest.importorskip("pyrealsense2")
 
 from rps_vision.camera import realsense  # noqa: E402
 from rps_vision.camera.base import CameraError  # noqa: E402
-from rps_vision.camera.realsense import RealSenseConfig, RealSenseSource  # noqa: E402
+from rps_vision.camera.realsense import DeviceInfo, RealSenseConfig, RealSenseSource  # noqa: E402
 from rps_vision.types import Frame  # noqa: E402
 
 DEPTH_SCALE = 0.001
+CAMERA_INFO = {
+    rs.camera_info.name: "Intel RealSense D435I",
+    rs.camera_info.serial_number: "332322074201",
+    rs.camera_info.firmware_version: "5.17.0.10",
+    rs.camera_info.usb_type_descriptor: "3.2",
+}
 # Blue pixel next to a red pixel.
 SCENE_RGB = [[[0, 0, 255], [255, 0, 0]]]
 # Raw depth [[501, 0]] shifted one column right by the fake aligner.
@@ -72,11 +79,16 @@ class FakeCamera:
         self.drop_depth = False
         self.drop_color = False
         self.stalled = False
+        self.busy_starts = 0
+        self.device_list_opens = 0
         self.frames_delivered = 0
         self.sdk_buffers: list[np.ndarray] = []
 
-    def supports(self, info: object) -> bool:
-        return False
+    def supports(self, info: rs.camera_info) -> bool:
+        return info in CAMERA_INFO
+
+    def get_info(self, info: rs.camera_info) -> str:
+        return CAMERA_INFO[info]
 
     def query_sensors(self) -> list[SimpleNamespace]:
         return [
@@ -109,6 +121,21 @@ class FakeCamera:
         if self.color_format == rs.format.bgr8:
             return np.ascontiguousarray(scene[..., ::-1])
         raise AssertionError(f"fake camera does not deliver {self.color_format}")
+
+
+class FakeDeviceList:
+    """Stand-in for rs.device_list, where reading a device opens the camera."""
+
+    def __init__(self, camera: FakeCamera) -> None:
+        self._camera = camera
+
+    def __len__(self) -> int:
+        return 1 if self._camera.visible else 0
+
+    def __iter__(self) -> Iterator[FakeCamera]:
+        for _ in range(len(self)):
+            self._camera.device_list_opens += 1
+            yield self._camera
 
 
 class FakeAlign:
@@ -150,6 +177,9 @@ class FakePipeline:
         self._running = False
 
     def start(self, config: FakeConfig) -> SimpleNamespace:
+        if self._camera.busy_starts > 0:
+            self._camera.busy_starts -= 1
+            raise RuntimeError("failed to set power state")
         if self._camera.claimed:
             raise RuntimeError("Device or resource busy")
         self._camera.claimed = True
@@ -180,7 +210,7 @@ def camera(monkeypatch) -> FakeCamera:
         option=rs.option,
         camera_info=rs.camera_info,
         config=FakeConfig,
-        context=lambda: SimpleNamespace(query_devices=lambda: [camera] if camera.visible else []),
+        context=lambda: SimpleNamespace(query_devices=lambda: FakeDeviceList(camera)),
         pipeline=lambda: FakePipeline(camera),
         align=lambda stream: FakeAlign(camera),
     )
@@ -262,6 +292,42 @@ def test_start_without_a_visible_device_raises_camera_error(camera):
     with pytest.raises(CameraError, match="sudo"):
         RealSenseSource().start()
     assert not camera.claimed
+
+
+def test_start_opens_the_camera_only_through_the_pipeline(camera):
+    read_one_frame()
+    assert camera.device_list_opens == 0
+
+
+def test_start_retries_while_the_camera_is_briefly_busy(camera):
+    camera.busy_starts = 2
+    frame = read_one_frame(RealSenseConfig(start_retry_delay_s=0.0))
+    assert frame.rgb.tolist() == SCENE_RGB
+
+
+def test_start_waits_between_attempts(camera, monkeypatch):
+    waits = []
+    monkeypatch.setattr(realsense.time, "sleep", waits.append)
+    camera.busy_starts = 2
+    read_one_frame(RealSenseConfig(start_retry_delay_s=0.25))
+    assert waits == [0.25, 0.25]
+
+
+def test_start_gives_up_after_the_last_attempt(camera):
+    camera.busy_starts = 10
+    source = RealSenseSource(RealSenseConfig(start_attempts=3, start_retry_delay_s=0.0))
+    with pytest.raises(CameraError, match="failed to set power state"):
+        source.start()
+    assert camera.busy_starts == 7
+    assert not camera.claimed
+
+
+def test_device_info_describes_the_started_camera(camera):
+    with RealSenseSource() as source:
+        info = source.device_info
+    assert info == DeviceInfo(
+        name="Intel RealSense D435I", serial="332322074201", firmware="5.17.0.10", usb_type="3.2"
+    )
 
 
 def test_setup_error_after_start_releases_the_camera(camera):

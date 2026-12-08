@@ -36,6 +36,8 @@ class RealSenseConfig:
     enable_depth: bool = True
     serial: str | None = None
     queue_size: int = 2
+    start_attempts: int = 3
+    start_retry_delay_s: float = 1.0
 
 
 def _camera_info(device: rs.device, field: rs.camera_info) -> str:
@@ -43,17 +45,22 @@ def _camera_info(device: rs.device, field: rs.camera_info) -> str:
     return device.get_info(field) if device.supports(field) else ""
 
 
-def list_devices() -> list[DeviceInfo]:
-    """Return every RealSense device visible to librealsense."""
-    return [
-        DeviceInfo(
-            name=_camera_info(device, rs.camera_info.name),
-            serial=_camera_info(device, rs.camera_info.serial_number),
-            firmware=_camera_info(device, rs.camera_info.firmware_version),
-            usb_type=_camera_info(device, rs.camera_info.usb_type_descriptor),
-        )
-        for device in rs.context().query_devices()
-    ]
+def _device_info(device: rs.device) -> DeviceInfo:
+    """Read the identifying details of an opened device."""
+    return DeviceInfo(
+        name=_camera_info(device, rs.camera_info.name),
+        serial=_camera_info(device, rs.camera_info.serial_number),
+        firmware=_camera_info(device, rs.camera_info.firmware_version),
+        usb_type=_camera_info(device, rs.camera_info.usb_type_descriptor),
+    )
+
+
+def device_count() -> int:
+    """Return how many RealSense devices librealsense can see, without opening them."""
+    try:
+        return len(rs.context().query_devices())
+    except RuntimeError as exc:
+        raise CameraError(f"Could not query RealSense devices: {exc}") from exc
 
 
 def _stop_quietly(pipeline: rs.pipeline) -> None:
@@ -72,6 +79,7 @@ class RealSenseSource(FrameSource):
         self._pipeline: rs.pipeline | None = None
         self._align: rs.align | None = None
         self._depth_scale: float | None = None
+        self._device_info: DeviceInfo | None = None
 
     @property
     def config(self) -> RealSenseConfig:
@@ -83,24 +91,24 @@ class RealSenseSource(FrameSource):
         """Meters per raw depth unit, available after start()."""
         return self._depth_scale
 
+    @property
+    def device_info(self) -> DeviceInfo | None:
+        """Details of the streaming device, available after start()."""
+        return self._device_info
+
     def start(self) -> None:
-        """Start the pipeline, stopping it again if device setup fails."""
+        """Start the pipeline, retrying while the camera is busy and stopping it if setup fails."""
         if self._pipeline is not None:
             return
-        if not list_devices():
+        if device_count() == 0:
             raise CameraError(
                 "No RealSense device detected. On macOS, librealsense needs root to claim "
                 "the USB device, so run with sudo."
             )
 
-        pipeline = rs.pipeline()
+        pipeline, profile = self._start_pipeline()
         try:
-            profile = pipeline.start(self._stream_config())
-        except RuntimeError as exc:
-            raise CameraError(f"Failed to start RealSense pipeline: {exc}") from exc
-
-        try:
-            depth_scale, align = self._configure_device(profile)
+            depth_scale, align, device_info = self._configure_device(profile)
         except BaseException:
             _stop_quietly(pipeline)
             raise
@@ -108,6 +116,7 @@ class RealSenseSource(FrameSource):
         self._pipeline = pipeline
         self._align = align
         self._depth_scale = depth_scale
+        self._device_info = device_info
         cfg = self._config
         logger.info(
             "RealSense streaming %dx%d@%d (depth=%s, depth_scale=%s)",
@@ -158,6 +167,20 @@ class RealSenseSource(FrameSource):
             self._pipeline = None
             self._align = None
 
+    def _start_pipeline(self) -> tuple[rs.pipeline, rs.pipeline_profile]:
+        """Start a new pipeline, retrying up to start_attempts times."""
+        cfg = self._config
+        for attempt in range(1, cfg.start_attempts + 1):
+            pipeline = rs.pipeline()
+            try:
+                return pipeline, pipeline.start(self._stream_config())
+            except RuntimeError as exc:
+                if attempt == cfg.start_attempts:
+                    raise CameraError(f"Failed to start RealSense pipeline: {exc}") from exc
+                logger.warning("RealSense pipeline did not start (%s), retrying", exc)
+                time.sleep(cfg.start_retry_delay_s)
+        raise CameraError("start_attempts must be at least 1")
+
     def _stream_config(self) -> rs.config:
         """Build the SDK stream request from this source's settings."""
         cfg = self._config
@@ -171,16 +194,18 @@ class RealSenseSource(FrameSource):
 
     def _configure_device(
         self, profile: rs.pipeline_profile
-    ) -> tuple[float | None, rs.align | None]:
-        """Apply sensor options and return the depth scale and aligner."""
+    ) -> tuple[float | None, rs.align | None, DeviceInfo]:
+        """Apply sensor options and return the depth scale, aligner, and device details."""
         cfg = self._config
         try:
             device = profile.get_device()
+            info = _device_info(device)
             for sensor in device.query_sensors():
                 if sensor.supports(rs.option.frames_queue_size):
                     sensor.set_option(rs.option.frames_queue_size, cfg.queue_size)
             if not cfg.enable_depth:
-                return None, None
-            return device.first_depth_sensor().get_depth_scale(), rs.align(rs.stream.color)
+                return None, None, info
+            depth_scale = device.first_depth_sensor().get_depth_scale()
+            return depth_scale, rs.align(rs.stream.color), info
         except RuntimeError as exc:
             raise CameraError(f"RealSense setup failed after the pipeline started: {exc}") from exc
