@@ -33,6 +33,16 @@ Run from the repo root with `PYTHONPATH=src` until the project is packaged.
 
 `DepthRange(0.3, 0.65)` kept a fist held about 50 cm from the camera and blacked out the player behind it. Anything else in that band, like objects on the table in front of the camera, also stays visible, so keep that area clear.
 
+## Without the camera
+
+Gesture work doesn't need the camera or `pyrealsense2`. Install `numpy opencv-contrib-python mediapipe` and run with `PYTHONPATH=src`. These are real D435i frames, cropped around the hand:
+
+| `frame.rgb` | With `DepthRange(0.3, 0.65)` |
+|---|---|
+| ![Unfiltered frame of a fist](images/fist-color.png) | ![Same frame with the background blacked out](images/fist-masked.png) |
+
+Load one with `mp.Image.create_from_file("docs/images/fist-color.png")`.
+
 ## On a Mac
 
 - The program that opens the camera needs `sudo`.
