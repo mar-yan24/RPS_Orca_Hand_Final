@@ -1,0 +1,9 @@
+# Models: the landmarker comes from scripts/download_models.py and the classifier from
+# scripts/train_gesture_classifier.py
+models/*.task
+models/*.joblib
+
+# Datasets and camera captures
+data/
+
+__pycache__/

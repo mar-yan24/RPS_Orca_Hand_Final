@@ -6,6 +6,13 @@ Final project for the AI Club, Fall 2026.
 
 > **Status:** Planning. This README describes the intended design. Anything still being decided is listed under [Open questions](#open-questions).
 
+## Docs
+
+- [Setup](docs/setup.md): one environment for the camera, gesture recognition, and the hand
+- [Camera](docs/camera.md): RealSense capture and depth filtering
+- [Gesture recognition](docs/gesture.md): reading the player's throw
+- [Robot hand](hand/README.md): the ORCA hand's throws, on hardware and in the sim
+
 ## Overview
 
 A player throws rock, paper, or scissors in front of an Intel RealSense D435i camera. The [MediaPipe Gesture Recognizer](https://developers.google.com/edge/mediapipe/solutions/vision/gesture_recognizer) from Google AI Edge classifies the player's hand. At the same time, the robot picks one of the three moves at random and the [ORCA hand](https://www.orcahand.com/) physically forms it. The system then compares the two moves and decides who won.
