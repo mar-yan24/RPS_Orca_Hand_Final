@@ -8,6 +8,9 @@ Makes the ORCA hand throw rock, paper, or scissors, on the physical hand or in t
 | `hand_poses.py` | The poses (open, fist, pinch, point, peace, thumbs_up), set as fractions of each joint's range. Rock is `fist`, paper is `open`, scissors is `peace` |
 | `sim_poses.py` | Plays every pose in the sim and saves a video plus a contact sheet to `hand/runs/poses/` |
 | `config/config.yaml` | Our hand's orca_core config (see [Our hand's config](#our-hands-config)) |
+| `safe_rps.py` | The throws on the physical hand with current monitoring and automatic torque-off. Use this for demos (see [HARDWARE.md](HARDWARE.md)) |
+| `config/calibration.yaml` | Our hand's calibration, loaded by `safe_rps.py` so any laptop can drive the hand |
+| `tools/` | `direction_test.py` (check a joint's sign) and `calibrate_one_joint.py` |
 
 ## Calling it from the game
 
@@ -35,6 +38,8 @@ VIRTUAL_ENV= uv run python ../RPS_Orca_Hand_Final/hand/rock_paper_scissors.py --
 
 The hand has to be tensioned and calibrated first. The script refuses to run on an uncalibrated hand.
 
+For demos, run `hand/safe_rps.py` instead. It watches motor currents, cuts torque if anything strains, and brings our hand's calibration with it. See [HARDWARE.md](HARDWARE.md).
+
 **Sim.** This needs `mujoco`, `imageio[ffmpeg]` and [orca_sim](https://github.com/orcahand/orca_sim), installed from source:
 
 ```sh
@@ -48,7 +53,7 @@ python hand/sim_poses.py                      # render every pose
 
 ## Our hand's config
 
-`config/config.yaml` is orca_core's `orcahand-right` config written out as a standalone file, with one change: `thumb_mcp: -15` instead of `15`. On our build the thumb's proximal phalanx (PP) is wound the opposite way. That was confirmed on hardware: driving motor 15 in its positive direction moves the thumb outward.
+`config/config.yaml` is orca_core's `orcahand-right` config written out as a standalone file, with two changes. `thumb_mcp: -15` instead of `15`: on our build the thumb's proximal phalanx (PP) is wound the opposite way. That was confirmed on hardware: driving motor 15 in its positive direction moves the thumb outward. `index_abd: -4` instead of `4`: a direction test showed `+4` swings the index toward the thumb ([HARDWARE.md](HARDWARE.md)).
 
 Pass this config to every orca_core script for our hand, calibration included. Calibration uses the sign to tell flexing from extending, so calibrating with orca_core's stock config would swap the thumb's limits. `rock_paper_scissors.py` uses this config by default.
 

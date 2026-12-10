@@ -130,7 +130,7 @@ joint_to_motor_map:
   thumb_abd: 14
   thumb_mcp: -15  # reversed on our build (thumb PP)
   thumb_dip: 16
-  index_abd: 4
+  index_abd: -4  # reversed on our build: direction-tested, +4 swung the index toward the thumb
   index_mcp: 3
   index_pip: 2
   middle_abd: 5

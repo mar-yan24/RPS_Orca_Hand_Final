@@ -1,0 +1,145 @@
+schema: 1
+sequence: 6
+calibrated_at: '2026-12-10T22:15:49Z'
+motor_limits:
+  1:
+  - -1.1667457818984985
+  - 1.4697068929672241
+  2:
+  - 2.3546605110168457
+  - 4.3120198249816895
+  3:
+  - 3.321068286895752
+  - 4.750738620758057
+  4:
+  - 5.974854946136475
+  - 6.6544084548950195
+  5:
+  - 3.548097610473633
+  - 4.362641334533691
+  6:
+  - 0.08897088468074799
+  - 0.8283496499061584
+  7:
+  - -0.708699107170105
+  - 1.3483691215515137
+  8:
+  - 6.313864707946777
+  - 7.254195213317871
+  9:
+  - 2.681398391723633
+  - 3.7674567699432373
+  10:
+  - 1.274738073348999
+  - 3.4790685176849365
+  11:
+  - 1.0293011665344238
+  - 3.0510878562927246
+  12:
+  - 4.871922969818115
+  - 5.490117073059082
+  13:
+  - 2.412951707839966
+  - 2.831728458404541
+  14:
+  - 1.2425243854522705
+  - 2.216602325439453
+  15:
+  - 0.6243301630020142
+  - 2.2104663848876953
+  16:
+  - 3.371689796447754
+  - 5.089748382568359
+  17:
+  - 2.715146064758301
+  - 3.756718873977661
+wrist_calibrated: true
+calibrated: true
+motor_travel_measured:
+  thumb_cmc: 59.68
+  thumb_abd: 55.81
+  thumb_mcp: 90.88
+  thumb_dip: 98.44
+  index_abd: 38.94
+  middle_abd: 46.67
+  ring_abd: 42.36
+  pinky_abd: 23.99
+  index_mcp: 81.91
+  middle_mcp: 126.3
+  ring_mcp: 117.86
+  pinky_mcp: 35.42
+  middle_pip: 62.23
+  ring_pip: 53.88
+  pinky_pip: 115.84
+  wrist: 151.06
+  index_pip: 112.15
+drive_current_measured:
+  index_abd:
+    extend: 159.9
+    flex: 232.5
+  index_mcp:
+    extend: 213.7
+    flex: 182.2
+  index_pip:
+    extend: 158.7
+    flex: 179.7
+  middle_abd:
+    extend: 184.7
+    flex: 265.1
+  middle_mcp:
+    extend: 176.0
+    flex: 167.2
+  middle_pip:
+    extend: 248.6
+    flex: 232.1
+  pinky_abd:
+    extend: 213.0
+    flex: 239.0
+  pinky_mcp:
+    extend: 254.5
+    flex: 251.8
+  pinky_pip:
+    extend: 155.2
+    flex: 183.1
+  ring_abd:
+    extend: 192.0
+    flex: 234.0
+  ring_mcp:
+    extend: 169.7
+    flex: 236.3
+  ring_pip:
+    extend: 237.2
+    flex: 213.7
+  thumb_abd:
+    extend: 198.8
+    flex: 191.2
+  thumb_cmc:
+    extend: 149.7
+    flex: 166.2
+  thumb_dip:
+    extend: 202.8
+    flex: 206.3
+  thumb_mcp:
+    extend: 239.6
+    flex: 267.1
+  wrist:
+    extend: 226.6
+    flex: 364.2
+fingerprint:
+  index_abd: -4 extend,flex
+  index_mcp: +3 extend,flex
+  index_pip: +2 extend,flex
+  middle_abd: +5 extend,flex
+  middle_mcp: +10 extend,flex
+  middle_pip: +9 extend,flex
+  pinky_abd: -13 extend,flex
+  pinky_mcp: +12 extend,flex
+  pinky_pip: -11 extend,flex
+  ring_abd: +6 extend,flex
+  ring_mcp: -7 extend,flex
+  ring_pip: +8 extend,flex
+  thumb_abd: +14 extend,flex
+  thumb_cmc: +17 extend,flex
+  thumb_dip: +16 extend,flex
+  thumb_mcp: -15 extend,flex
+  wrist: -1 extend,flex
